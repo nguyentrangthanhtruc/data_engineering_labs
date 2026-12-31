@@ -47,9 +47,13 @@ def build_producer(acks: str) -> Producer:
         "bootstrap.servers": BOOTSTRAP,
         "client.id": "l07-producer",
         # TODO 1: set "acks" from the function argument (0, 1 or all)
+    "acks": acks,
         # TODO 2: enable idempotence ("enable.idempotence") - only valid with acks=all
+    "enable.idempotence" : acks=="all",
         # TODO 3: set "partitioner" to "murmur2_random" so keys map to the same
         #         partitions as the Java client / kafka-console-producer
+    "partitioner":"murmur2_random",
+
         "linger.ms": 20,
         "compression.type": "lz4",
         "delivery.timeout.ms": 30000,
@@ -89,7 +93,11 @@ def main():
                 #   - key   = customer id (bytes)  -> decides the partition
                 #   - value = JSON-encoded event (bytes)
                 #   - on_delivery = delivery_report
-                raise NotImplementedError("TODO 4: call producer.produce(...)")
+                producer.produce(
+                    topic=args.topic,
+                    key=customer.encode(),
+                    value=json.dumps(event).encode(),
+                    on_delivery=delivery_report)
                 break
             except BufferError:
                 # local queue is full (e.g. all brokers down) -> wait and retry

@@ -46,6 +46,7 @@ def main():
         "bootstrap.servers": BOOTSTRAP,
         # TODO 1: set "group.id" to args.group (all members of a group share partitions)
         "client.id": f"{args.group}-consumer",
+        "group.id": args.group,
         # Only used when the group has NO committed offset yet
         "auto.offset.reset": "earliest" if args.from_beginning else "latest",
         "enable.auto.commit": True,
@@ -55,7 +56,7 @@ def main():
         "session.timeout.ms": 10000,
     })
     # TODO 2: subscribe to args.topic and register the on_assign / on_revoke callbacks
-    raise NotImplementedError("TODO 2: consumer.subscribe(...)")
+    consumer.subscribe([args.topic], on_assign=on_assign, on_revoke=on_revoke)
 
     last_seq = {}           # (producer run, key) -> last sequence number seen
     key_partition = {}      # key -> partition it arrived on
@@ -80,7 +81,11 @@ def main():
             #   if we've seen run_key before and seq <= last_seq[run_key] -> increment
             #   out_of_order and set flag = "  <-- OUT OF ORDER / DUPLICATE?"
             #   then remember last_seq[run_key] and key_partition[key]
-
+            if run_key in last_seq and seq <= last_seq[run_key]:
+                out_of_order += 1
+                flag = "  <-- OUT OF ORDER / DUPLICATE?"
+            last_seq[run_key] = seq
+            key_partition[key] = msg.partition()
             print(
                 f"p{msg.partition()} off={msg.offset():<5} key={key:<12} seq={str(seq):<4} "
                 f"amount={event.get('amount')}{flag}"
