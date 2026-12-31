@@ -38,7 +38,10 @@ TAXI_DAILY_AGG = Asset("file:///opt/airflow/data/published/taxi_daily_agg")
     default_args={
         "owner": "de-course",
         # TODO 1: every task should retry 2 times, waiting 20 seconds between tries
+        "retries": 2,
+        "retry_delay": timedelta(seconds=20),
     },
+            
     params={
         # Trigger with {"simulate_bad_data": true} to watch the quality gate stop the pipeline
         "simulate_bad_data": Param(False, type="boolean", description="Corrupt 20% of the fares"),
@@ -148,6 +151,17 @@ def taxi_monthly():
         #   - rejected_pct > 10                       (too many invalid trips)
         #   - days != expected_days                   (missing days)
         #   - min/max daily avg fare outside [5, 100] (unit or parsing bug)
+        if stats["raw_rows"] < 100_000:
+            failures.append(f"raw_rows too low: {stats['raw_rows']} (< 100,000)")
+        if stats["rejected_pct"] > 10:
+            failures.append(f"rejected_pct too high: {stats['rejected_pct']}% (> 10%)")
+        if stats["days"] != stats["expected_days"]:
+            failures.append(f"missing days: got {stats['days']}, expected {stats['expected_days']}")
+        if not (5 <= stats["min_daily_avg_fare"] <= 100) or not (5 <= stats["max_daily_avg_fare"] <= 100):
+            failures.append(
+                f"daily avg fare out of range [5, 100]: "
+                f"min={stats['min_daily_avg_fare']}, max={stats['max_daily_avg_fare']}"
+            )
         if failures:
             # AirflowFailException = fail immediately, do NOT retry (retrying bad data is pointless)
             raise AirflowFailException("Data quality check failed: " + "; ".join(failures))
@@ -155,7 +169,7 @@ def taxi_monthly():
         return stats
 
     # TODO 3: declare that publish() updates the Asset TAXI_DAILY_AGG (so taxi_report is triggered)
-    @task
+    @task(outlets=[TAXI_DAILY_AGG])
     def publish(stats: dict) -> str:
         """Atomically promote the checked file; emitting the Asset event triggers downstream DAGs."""
         src = Path(stats["staging_file"])
@@ -170,11 +184,12 @@ def taxi_monthly():
 
     # TODO 4: the month must come from the run's logical date (Jinja template), e.g. "2024-01".
     #         Hint: look at how the bash script in download() builds MONTH.
-    month = "2024-01"
+    month = "{{ logical_date.strftime('%Y-%m') }}"
     # TODO 5: wire the tasks: download -> aggregate -> quality_check -> publish
     #         (TaskFlow: passing one task's return value into another creates the dependency)
     raw_path = download()
     stats = aggregate(raw_path, month)
-
+    checked = quality_check(stats)
+    publish(checked)
 
 taxi_monthly()
