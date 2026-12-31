@@ -52,27 +52,22 @@ max message:
 ```{"order_id":"183e77f7..."}   {"before":null,"after":{"order_id":"183e77f7...","order_status":"delivered","order_purchase_timestamp":1493929206000000},"source":{"connector":"postgresql","snapshot":"first_in_data_collection","table":"orders","txId":829,"lsn":40271424},"op":"r","ts_ms":1767187200000}```
 
 ## Step 4
-### TODO 1: Subscribe to Debezium CDC topics (olist.public.orders, ...)
-    consumer.subscribe([args.topic])
-### TODO 2: Handle tombstone events (msg.value() is None)
-```if msg.value() is None:
-    print(f"  TOMBSTONE key={msg.key().decode()}")
-    mirror.pop(key, None)
-    continue
+### TODO 3: subscribe to `topic`
+    consumer.subscribe([topic])
+### TODO 1: a DELETE is followed by a *tombstone* (msg.value() is None). Count it in ops["tombstone"], print it, and `continue`
+ (json.loads(None) would crash).
 ```
-### TODO 3: Parse Debezium envelope (op, before, after, source) & update local mirror
+            if msg.value() is None:
+                ops["tombstone"] += 1
+                print(f"  TOMBSTONE key={key}")
+                continue
 ```
-payload = json.loads(msg.value())
-op = payload.get("op")
-before = payload.get("before")
-after = payload.get("after")
-source = payload.get("source", {})
-
-if op in ("r", "c", "u"):
-    mirror[key] = after
-elif op == "d":
-    mirror.pop(key, None)
-```
+# TODO 2: apply the change to `mirror` (dict key -> row):
+            #   op r/c/u -> store the `after` image;  op d -> remove the key
+            if op in ("r", "c", "u"):
+                mirror[key] = after
+            elif op == "d":
+                mirror.pop(key, None)
 
 => **Result**:
 ```
