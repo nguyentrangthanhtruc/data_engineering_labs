@@ -15,7 +15,7 @@ Created topic wikimedia.recentchange.
 100 events sent (26.7/s), last wiki=enwiki
 ```
 - Peek 1 message từ topic:
-```json
+```
 {
   "id": ...,
   "type": "edit",
@@ -29,7 +29,7 @@ Created topic wikimedia.recentchange.
 
 ## Step 3:
 ### TODO 1 & TODO 2: Parse JSON + filter null + `event_time` & `bytes_changed`
-```python
+```
 events = (raw
           .select(F.from_json(F.col("value").cast("string"), schema).alias("e"))
           .select("e.*")
@@ -42,7 +42,7 @@ events = (raw
 ```
 
 ### TODO 3: Watermark 2 minutes + 1-minute tumbling window by `wiki`
-```python
+```
 counts = (events
           .withWatermark("event_time", "2 minutes")
           .groupBy(
@@ -62,7 +62,7 @@ counts = (events
 ```
 
 ### TODO 4: Parquet sink (`append`, trigger 30s, partition by `dt`)
-```python
+```
 parquet_q = (counts
              .withColumn("dt", F.to_date("window_start"))
              .writeStream
@@ -76,7 +76,7 @@ parquet_q = (counts
 ```
 
 ### TODO 5: Console sink (`update`, `edits >= 20`, `truncate=false`, trigger 30s)
-```python
+```
 console_q = (counts
              .filter(F.col("edits") >= 20)
              .writeStream
