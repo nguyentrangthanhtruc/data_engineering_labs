@@ -77,7 +77,9 @@ Partition:0     Offset:3        user1   again
 
 ## Step 5
 ```  docker compose exec kafka1 /opt/kafka/bin/kafka-consumer-groups.sh
- --bootstrap-server kafka1:19092 --describe --group orders-app```
+ --bootstrap-server kafka1:19092 --describe --group orders-app
+ ```
+ 
 GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                              HOST            CLIENT-ID
 orders-app      orders          1          -               0               -               orders-app-consumer-ee6c7fa9-4a7e-4e98-86ec-d1087d82947e /172.18.0.1     orders-app-consumer
 orders-app      orders          4          458             458             0               orders-app-consumer-ee6c7fa9-4a7e-4e98-86ec-d1087d82947e /172.18.0.1     orders-app-consumer
@@ -86,7 +88,8 @@ orders-app      orders          0          648             653             5    
 orders-app      orders          2          141             142             1               orders-app-consumer-504f9930-c7ad-4a50-aecd-2c4d55cef3cd /172.18.0.1     orders-app-consumer
 orders-app      orders          3          147             148             1               orders-app-consumer-504f9930-c7ad-4a50-aecd-2c4d55cef3cd /172.18.0.1     orders-app-consumer
 
-``` docker compose exec kafka1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka1:19092 --describe --group orders-app --members```
+``` docker compose exec kafka1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka1:19092 --describe --group orders-app --members ```
+
 GROUP           CONSUMER-ID                                              HOST            CLIENT-ID           #PARTITIONS
 orders-app      orders-app-consumer-ee6c7fa9-4a7e-4e98-86ec-d1087d82947e /172.18.0.1     orders-app-consumer 3          
 orders-app      orders-app-consumer-504f9930-c7ad-4a50-aecd-2c4d55cef3cd /172.18.0.1     orders-app-consumer 3  
