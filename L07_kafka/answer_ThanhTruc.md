@@ -98,12 +98,12 @@ orders-app      orders-app-consumer-504f9930-c7ad-4a50-aecd-2c4d55cef3cd /172.18
 
 ----------------------------------------------------------------------------------
 ## Checkpoint
-- 1. ZooKeeper replacement & active controller: KRaft thay ZooKeeper; active controller là node leader trong quorum (xem bằng kafka-metadata-quorum.sh --describe --status).
-- 2. Partition trống với 6 partitions, 10 keys: Có (như Partition 1 có LOG-END-OFFSET = 0), vì Kafka chia theo hash(key) % 6 nên có thể lệch.
-- 3. 8 consumers trên 6 partitions: 6 consumer mỗi đứa giữ 1 partition, 2 đứa dư ngồi không (idle) làm dự bị.
-- 4. 2 group đọc chung topic: Không ảnh hưởng nhau, vì mỗi group có bộ offset riêng và message không bị xóa sau khi đọc.
-- 5. RF=3, min.insync.replicas=2, acks=all: Ghi chịu tối đa 1 broker chết, đọc chịu tối đa 2 broker chết.
-- 6. Tại sao cần murmur2_random: Để Python băm key giống thuật toán Murmur2 của Java client, giúp cùng key luôn vào đúng 1 partition.
-- 7. enable.idempotence=true: Chống trùng lặp và đảo thứ tự do retry mạng (1 phiên, 1 partition); không chống trùng do chạy lại producer hoặc lỗi phía consumer.
-- 8. auto.offset.reset=earliest vs --reset-offsets --to-earliest: Một cái là config tự đọc từ đầu khi group chưa có offset; cái kia là lệnh CLI ép đặt lại offset của group đã có về đầu.
+1. ZooKeeper replacement & active controller: KRaft thay ZooKeeper; active controller là node leader trong quorum (xem bằng kafka-metadata-quorum.sh --describe --status).
+2. Partition trống với 6 partitions, 10 keys: Có (như Partition 1 có LOG-END-OFFSET = 0), vì Kafka chia theo hash(key) % 6 nên có thể lệch.
+3. 8 consumers trên 6 partitions: 6 consumer mỗi đứa giữ 1 partition, 2 đứa dư ngồi không (idle) làm dự bị.
+4. 2 group đọc chung topic: Không ảnh hưởng nhau, vì mỗi group có bộ offset riêng và message không bị xóa sau khi đọc.
+5. RF=3, min.insync.replicas=2, acks=all: Ghi chịu tối đa 1 broker chết, đọc chịu tối đa 2 broker chết.
+6. Tại sao cần murmur2_random: Để Python băm key giống thuật toán Murmur2 của Java client, giúp cùng key luôn vào đúng 1 partition.
+7. enable.idempotence=true: Chống trùng lặp và đảo thứ tự do retry mạng (1 phiên, 1 partition); không chống trùng do chạy lại producer hoặc lỗi phía consumer.
+8. auto.offset.reset=earliest vs --reset-offsets --to-earliest: Một cái là config tự đọc từ đầu khi group chưa có offset; cái kia là lệnh CLI ép đặt lại offset của group đã có về đầu.
 
