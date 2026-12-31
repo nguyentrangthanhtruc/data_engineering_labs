@@ -17,7 +17,7 @@ TAXI_DAILY_AGG = Asset("file:///opt/airflow/data/published/taxi_daily_agg")
 
 @dag(
     dag_id="taxi_report",
-    schedule=None,                      # TODO 6: run whenever TAXI_DAILY_AGG is updated (data-aware scheduling)
+    schedule=[TAXI_DAILY_AGG],                     # TODO 6: run whenever TAXI_DAILY_AGG is updated (data-aware scheduling)
     start_date=pendulum.datetime(2024, 1, 1, tz="UTC"),
     catchup=False,
     tags=["L10", "taxi", "asset-consumer"],
