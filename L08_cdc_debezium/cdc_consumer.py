@@ -62,6 +62,7 @@ def main():
         "enable.auto.commit": True,
     })
     # TODO 3: subscribe to `topic`
+    consumer.subscribe([topic])
 
     print(f"consuming {topic} as group {group} (Ctrl+C to stop)")
 
@@ -79,6 +80,10 @@ def main():
             # TODO 1: a DELETE is followed by a *tombstone* (msg.value() is None).
             #         Count it in ops["tombstone"], print it, and `continue`
             #         (json.loads(None) would crash).
+            if msg.value() is None:
+                ops["tombstone"] += 1
+                print(f"  TOMBSTONE key={key}")
+                continue
 
             event = json.loads(msg.value())
             op = event["op"]
@@ -88,6 +93,11 @@ def main():
             # Apply the change to our local replica
             # TODO 2: apply the change to `mirror` (dict key -> row):
             #   op r/c/u -> store the `after` image;  op d -> remove the key
+            if op in ("r", "c", "u"):
+                mirror[key] = after
+            elif op == "d":
+                mirror.pop(key, None)
+
 
             if args.quiet and op == "r":
                 continue
