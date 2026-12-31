@@ -59,22 +59,62 @@ raw = (spark.readStream.format("kafka")
 # TODO 2: keep rows with non-null wiki/timestamp and add
 #   event_time    = F.timestamp_seconds("timestamp")
 #   bytes_changed = length.new - length.old (treat nulls as 0)
-events = None  # <- your code
+events = (raw
+          .select(F.from_json(F.col("value").cast("string"), schema).alias("e"))
+          .select("e.*")
+          .filter(F.col("wiki").isNotNull() & F.col("timestamp").isNotNull())
+          .withColumn("event_time", F.timestamp_seconds("timestamp"))
+          .withColumn(
+              "bytes_changed",
+              F.coalesce(F.col("length.new"), F.lit(0)) - F.coalesce(F.col("length.old"), F.lit(0))
+          ))
 
 # TODO 3: event-time aggregation
 #   - watermark of 2 minutes on event_time
 #   - group by a 1-minute tumbling window on event_time AND wiki
 #   - aggregate: edits = count(*), bot_edits = number of rows where bot is true, bytes_changed = sum
 #   - select window_start, window_end, wiki, edits, bot_edits, bytes_changed
-counts = None  # <- your code
+counts = (events
+          .withWatermark("event_time", "2 minutes")
+          .groupBy(
+              F.window("event_time", "1 minute"),
+              F.col("wiki")
+          )
+          .agg(
+              F.count("*").alias("edits"),
+              F.sum(F.when(F.col("bot") == True, 1).otherwise(0)).alias("bot_edits"),
+              F.sum("bytes_changed").alias("bytes_changed")
+          )
+          .select(
+              F.col("window.start").alias("window_start"),
+              F.col("window.end").alias("window_end"),
+              "wiki", "edits", "bot_edits", "bytes_changed"
+          ))
 
 # TODO 4: Parquet sink -> path OUT, checkpoint f"{CKPT}/wiki_counts_parquet",
 #         outputMode "append", trigger every 30 seconds, partitioned by dt = to_date(window_start)
-parquet_q = None  # <- your code
+parquet_q = (counts
+             .withColumn("dt", F.to_date("window_start"))
+             .writeStream
+             .format("parquet")
+             .outputMode("append")
+             .option("path", OUT)
+             .option("checkpointLocation", f"{CKPT}/wiki_counts_parquet")
+             .partitionBy("dt")
+             .trigger(processingTime="30 seconds")
+             .start())# <- your code
 
 # TODO 5: console sink -> outputMode "update", checkpoint f"{CKPT}/wiki_counts_console",
 #         only rows with edits >= 20, truncate=false, trigger every 30 seconds
-console_q = None  # <- your code
+console_q = (counts
+             .filter(F.col("edits") >= 20)
+             .writeStream
+             .format("console")
+             .outputMode("update")
+             .option("truncate", "false")
+             .option("checkpointLocation", f"{CKPT}/wiki_counts_console")
+             .trigger(processingTime="30 seconds")
+             .start())
 
 print(f"Streaming from {KAFKA}/{TOPIC} -> {OUT}  (Spark UI: http://localhost:4040/StreamingQuery/)")
 spark.streams.awaitAnyTermination()
